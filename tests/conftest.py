@@ -11,6 +11,22 @@ import vecgrep.graph  # noqa: F401
 from vecgrep.store import VectorStore
 
 
+@pytest.fixture(autouse=True)
+def isolate_vecgrep_storage(tmp_path_factory, monkeypatch):
+    """Give each test its own index and watch state, off the user's home."""
+    from vecgrep import migrate, server
+
+    # Keep the index outside the temporary project being indexed by tests.
+    home = tmp_path_factory.mktemp("vecgrep-home") / ".vecgrep"
+    monkeypatch.setattr(server, "VECGREP_HOME", home)
+    monkeypatch.setattr(server, "_WATCH_STATE_FILE", home / "watched.json")
+    monkeypatch.setattr(migrate, "VECGREP_HOME", home)
+    try:
+        yield
+    finally:
+        server._stop_all_observers()
+
+
 @pytest.fixture()
 def store(tmp_path):
     """A fresh VectorStore backed by a temp directory."""
